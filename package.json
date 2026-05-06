@@ -71,7 +71,7 @@
       },
       {
         "command": "ai-usage-guard.selectProvider",
-        "title": "AI Usage Guard: Provider を切り替え"
+        "title": "AI Usage Guard: Provider を切り替える"
       }
     ],
     "views": {
@@ -106,7 +106,7 @@
             "gemini"
           ],
           "default": "codex",
-          "description": "ステータスバーに表示する使用量 Provider。"
+          "description": "ステータスバーとダッシュボードで主表示する使用量 Provider。"
         },
         "aiUsageGuard.codex.remainingPercent": {
           "type": "number",
@@ -134,7 +134,7 @@
           "type": "number",
           "default": 10,
           "minimum": 0,
-          "description": "Codex 実行コマンド送信後に観測残量を再取得するまでの秒数。0 の場合は再取得しません。"
+          "description": "Codex 実行後、コマンド送信後に観測残量を再取得するまでの秒数。0 の場合は再取得しません。"
         },
         "aiUsageGuard.gemini.remainingPercent": {
           "type": "number",
@@ -156,7 +156,7 @@
         "aiUsageGuard.gemini.googleCloudProject": {
           "type": "string",
           "default": "",
-          "description": "Gemini API を使っている Google Cloud Project ID。Cloud Monitoring 取得で使います。"
+          "description": "Gemini API を使っている Google Cloud Project ID。Cloud Monitoring 取得で使用します。"
         },
         "aiUsageGuard.gemini.gcloudCommand": {
           "type": "string",
@@ -183,7 +183,7 @@
         "aiUsageGuard.gemini.cloudMonitoringModel": {
           "type": "string",
           "default": "",
-          "description": "Cloud Monitoring の metric.labels.model を優先的に見るモデル名。空の場合は gemini.currentModel を使います。"
+          "description": "Cloud Monitoring の metric.labels.model を優先的に見るモデル名。空の場合は gemini.currentModel を使用します。"
         },
         "aiUsageGuard.refreshIntervalSeconds": {
           "type": "number",
@@ -203,7 +203,7 @@
           "default": 5,
           "minimum": 0,
           "maximum": 100,
-          "description": "実行前チェックで強い警告を出すしきい値。"
+          "description": "実行前チェックで強警告を出すしきい値。"
         },
         "aiUsageGuard.codex.currentModel": {
           "type": "string",
