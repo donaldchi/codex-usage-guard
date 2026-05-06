@@ -6,6 +6,7 @@
 		{
 			"type": "npm",
 			"script": "watch",
+			"path": "codex-usage-guard",
 			"problemMatcher": "$tsc-watch",
 			"isBackground": true,
 			"presentation": {
