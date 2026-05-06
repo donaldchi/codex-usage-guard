@@ -1,0 +1,35 @@
+{
+  "name": "codex-usage-guard",
+  "displayName": "Codex Usage Guard",
+  "description": "Shows Codex usage limits in Japanese and guards CLI execution.",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:codex-usage-guard.refresh"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "codex-usage-guard.refresh",
+        "title": "Codex Usage Guard: 残量を更新"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.90.0",
+    "@types/node": "20.x",
+    "typescript": "^5.4.0"
+  }
+}
