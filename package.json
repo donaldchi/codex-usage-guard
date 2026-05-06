@@ -1,35 +1,239 @@
 {
-  "name": "codex-usage-guard",
-  "displayName": "Codex Usage Guard",
-  "description": "Shows Codex usage limits in Japanese and guards CLI execution.",
+  "name": "ai-usage-guard",
+  "displayName": "AI Usage Guard",
+  "description": "Shows AI provider usage limits and guards CLI execution for Codex and Gemini.",
   "version": "0.0.1",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/donaldchi/ai-usage-guard.git"
+  },
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.118.0"
   },
   "categories": [
     "Other"
   ],
   "activationEvents": [
     "onStartupFinished",
-    "onCommand:codex-usage-guard.refresh"
+    "onCommand:ai-usage-guard.refreshUsage",
+    "onCommand:ai-usage-guard.checkBeforeRun",
+    "onCommand:ai-usage-guard.suggestModelSwitch",
+    "onCommand:ai-usage-guard.showProjectHistory",
+    "onCommand:ai-usage-guard.openOfficialUsage",
+    "onCommand:ai-usage-guard.runCodex",
+    "onCommand:ai-usage-guard.refreshHistoryView",
+    "onCommand:ai-usage-guard.showDashboard",
+    "onCommand:ai-usage-guard.clearProjectHistory",
+    "onCommand:ai-usage-guard.selectProvider",
+    "onView:aiUsageGuard.historyView"
   ],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "codex-usage-guard.refresh",
-        "title": "Codex Usage Guard: 残量を更新"
+        "command": "ai-usage-guard.refreshUsage",
+        "title": "AI Usage Guard: 残量を更新"
+      },
+      {
+        "command": "ai-usage-guard.checkBeforeRun",
+        "title": "AI Usage Guard: 実行前チェック"
+      },
+      {
+        "command": "ai-usage-guard.suggestModelSwitch",
+        "title": "AI Usage Guard: モデル切替提案"
+      },
+      {
+        "command": "ai-usage-guard.showProjectHistory",
+        "title": "AI Usage Guard: プロジェクト別使用履歴"
+      },
+      {
+        "command": "ai-usage-guard.openOfficialUsage",
+        "title": "AI Usage Guard: 公式 usage ページを開く"
+      },
+      {
+        "command": "ai-usage-guard.runCodex",
+        "title": "AI Usage Guard: Codex 実行"
+      },
+      {
+        "command": "ai-usage-guard.refreshHistoryView",
+        "title": "AI Usage Guard: 履歴ビューを更新",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "ai-usage-guard.showDashboard",
+        "title": "AI Usage Guard: 使用量ダッシュボードを開く"
+      },
+      {
+        "command": "ai-usage-guard.clearProjectHistory",
+        "title": "AI Usage Guard: 使用履歴を削除",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "ai-usage-guard.selectProvider",
+        "title": "AI Usage Guard: Provider を切り替え"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "aiUsageGuard.historyView",
+          "name": "AI Usage Guard 履歴"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "ai-usage-guard.refreshHistoryView",
+          "when": "view == aiUsageGuard.historyView",
+          "group": "navigation"
+        },
+        {
+          "command": "ai-usage-guard.clearProjectHistory",
+          "when": "view == aiUsageGuard.historyView",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "AI Usage Guard",
+      "properties": {
+        "aiUsageGuard.provider": {
+          "type": "string",
+          "enum": [
+            "codex",
+            "gemini"
+          ],
+          "default": "codex",
+          "description": "ステータスバーに表示する使用量 Provider。"
+        },
+        "aiUsageGuard.codex.remainingPercent": {
+          "type": "number",
+          "default": 100,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Codex Provider の残量パーセント。実 API 接続前の暫定入力値です。"
+        },
+        "aiUsageGuard.codex.useLocalSessionLogs": {
+          "type": "boolean",
+          "default": true,
+          "description": "ローカルの ~/.codex/sessions から Codex 使用量を読み取ります。失敗時は codex.remainingPercent にフォールバックします。"
+        },
+        "aiUsageGuard.codex.sessionsPath": {
+          "type": "string",
+          "default": "",
+          "description": "Codex セッションログのパス。空の場合は ~/.codex/sessions を使用します。"
+        },
+        "aiUsageGuard.codex.command": {
+          "type": "string",
+          "default": "codex",
+          "description": "Codex 実行時に Terminal へ送るコマンド名。"
+        },
+        "aiUsageGuard.codex.refreshAfterRunSeconds": {
+          "type": "number",
+          "default": 10,
+          "minimum": 0,
+          "description": "Codex 実行コマンド送信後に観測残量を再取得するまでの秒数。0 の場合は再取得しません。"
+        },
+        "aiUsageGuard.gemini.remainingPercent": {
+          "type": "number",
+          "default": 100,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Gemini Provider の残量パーセント。実 API 接続前の暫定入力値です。"
+        },
+        "aiUsageGuard.gemini.usageJsonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Gemini 使用量 JSON のパス。AI Studio / Cloud Console / gcloud などから出力した使用量を読み取ります。空の場合は gemini.remainingPercent にフォールバックします。"
+        },
+        "aiUsageGuard.gemini.useCloudMonitoring": {
+          "type": "boolean",
+          "default": false,
+          "description": "Google Cloud Monitoring から Gemini quota metric を読み取ります。gcloud 認証と Project ID が必要です。"
+        },
+        "aiUsageGuard.gemini.googleCloudProject": {
+          "type": "string",
+          "default": "",
+          "description": "Gemini API を使っている Google Cloud Project ID。Cloud Monitoring 取得で使います。"
+        },
+        "aiUsageGuard.gemini.gcloudCommand": {
+          "type": "string",
+          "default": "",
+          "description": "gcloud コマンドのパス。空の場合は PATH と Windows の標準インストール先を自動検出します。"
+        },
+        "aiUsageGuard.gemini.cloudMonitoringMetricBases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "generate_content_free_tier_requests",
+            "generate_requests_per_model"
+          ],
+          "description": "Cloud Monitoring で読む generativelanguage.googleapis.com/quota/{name}/usage と /limit の {name} 部分。"
+        },
+        "aiUsageGuard.gemini.cloudMonitoringWindowMinutes": {
+          "type": "number",
+          "default": 1440,
+          "minimum": 1,
+          "description": "Cloud Monitoring で集計する過去時間。RPD 確認なら 1440 分が目安です。"
+        },
+        "aiUsageGuard.gemini.cloudMonitoringModel": {
+          "type": "string",
+          "default": "",
+          "description": "Cloud Monitoring の metric.labels.model を優先的に見るモデル名。空の場合は gemini.currentModel を使います。"
+        },
+        "aiUsageGuard.refreshIntervalSeconds": {
+          "type": "number",
+          "default": 60,
+          "minimum": 15,
+          "description": "残量を自動更新する間隔。"
+        },
+        "aiUsageGuard.alertThresholdPercent": {
+          "type": "number",
+          "default": 20,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "残量アラートを出すしきい値。"
+        },
+        "aiUsageGuard.blockThresholdPercent": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "実行前チェックで強い警告を出すしきい値。"
+        },
+        "aiUsageGuard.codex.currentModel": {
+          "type": "string",
+          "default": "gpt-5.3-codex",
+          "description": "Codex の現在モデル表示。"
+        },
+        "aiUsageGuard.gemini.currentModel": {
+          "type": "string",
+          "default": "gemini-2.5-pro",
+          "description": "Gemini の現在モデル表示。"
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src",
+    "test": "vscode-test"
   },
   "devDependencies": {
-    "@types/vscode": "^1.90.0",
-    "@types/node": "20.x",
-    "typescript": "^5.4.0"
+    "@types/vscode": "^1.118.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "22.x",
+    "typescript-eslint": "^8.56.1",
+    "eslint": "^9.39.3",
+    "typescript": "^5.9.3",
+    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-electron": "^2.5.2"
   }
 }
