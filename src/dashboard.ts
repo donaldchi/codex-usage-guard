@@ -343,7 +343,18 @@ export function renderDashboard(data: DashboardData): string {
 			button.addEventListener('click', () => vscode.postMessage({ command: button.dataset.command }));
 		});
 		document.querySelectorAll('[data-provider]').forEach((card) => {
-			const selectProvider = () => vscode.postMessage({ command: 'selectProvider', provider: card.dataset.provider });
+			const selectProvider = () => {
+				document.querySelectorAll('[data-provider]').forEach((item) => {
+					const active = item.dataset.provider === card.dataset.provider;
+					item.classList.toggle('active', active);
+					item.setAttribute('aria-pressed', String(active));
+					const badge = item.querySelector('[data-active-label]');
+					if (badge) {
+						badge.textContent = active ? '表示中' : '比較';
+					}
+				});
+				vscode.postMessage({ command: 'selectProvider', provider: card.dataset.provider });
+			};
 			card.addEventListener('click', selectProvider);
 			card.addEventListener('dblclick', selectProvider);
 		});
@@ -397,7 +408,7 @@ function renderProviderCard(snapshot: UsageSnapshot, active: boolean): string {
 			<div class="miniRingText">${snapshot.remainingPercent}%</div>
 		</div>
 		<div>
-			<div class="providerName">${providerLabel} <span class="badge">${activeLabel}</span></div>
+			<div class="providerName">${providerLabel} <span class="badge" data-active-label>${activeLabel}</span></div>
 			<div class="providerMeta">
 				<div>使用量 ${snapshot.usedPercent}% / ${escapeHtml(snapshot.model)}</div>
 				<div>リセット ${reset}</div>

@@ -7,7 +7,7 @@ import { clearProjectHistory, formatHistory, getProjectHistory, recordProjectUsa
 import { HistoryTreeProvider } from './historyTree';
 import { suggestModel } from './modelSuggestion';
 import { createUsageProvider, getAllUsageSnapshots } from './providers';
-import { UsageSnapshot } from './types';
+import { UsageProviderKind, UsageSnapshot } from './types';
 
 let statusBarItem: vscode.StatusBarItem | undefined;
 let refreshTimer: NodeJS.Timeout | undefined;
@@ -61,8 +61,9 @@ export function deactivate() {
 	}
 }
 
-async function refreshUsage(context: vscode.ExtensionContext, showResult: boolean): Promise<UsageSnapshot> {
-	const config = getConfig();
+async function refreshUsage(context: vscode.ExtensionContext, showResult: boolean, providerOverride?: UsageProviderKind): Promise<UsageSnapshot> {
+	const baseConfig = getConfig();
+	const config = providerOverride ? { ...baseConfig, provider: providerOverride } : baseConfig;
 	const provider = createUsageProvider(config);
 	const snapshot = await provider.getUsage();
 	latestSnapshot = snapshot;
@@ -159,8 +160,7 @@ async function selectProvider(context: vscode.ExtensionContext, provider: 'codex
 		? vscode.ConfigurationTarget.Workspace
 		: vscode.ConfigurationTarget.Global;
 	await vscode.workspace.getConfiguration('aiUsageGuard').update('provider', provider, target);
-	await refreshUsage(context, false);
-	await showDashboard(context);
+	await refreshUsage(context, false, provider);
 }
 
 async function showDashboard(context: vscode.ExtensionContext): Promise<void> {

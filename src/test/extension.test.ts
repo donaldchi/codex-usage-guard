@@ -143,11 +143,33 @@ suite('Extension Test Suite', () => {
 		assert.match(html, /Gemini/);
 		assert.match(html, /<button type="button" class="card providerCard/);
 		assert.match(html, /card\.addEventListener\('dblclick', selectProvider\)/);
+		assert.match(html, /data-active-label/);
 		assert.match(html, /72%/);
 		assert.match(html, /60%/);
 		assert.match(html, /sample\.jsonl/);
 		assert.match(html, /短期/);
 		assert.match(html, /長期/);
+	});
+
+	test('renders Gemini provider card as active when Gemini is selected', () => {
+		const codexSnapshot = createSnapshot(72);
+		const geminiSnapshot: UsageSnapshot = {
+			...createSnapshot(60),
+			provider: 'gemini',
+			model: 'gemini-2.5-pro'
+		};
+		const html = renderDashboard({
+			snapshot: geminiSnapshot,
+			snapshots: [codexSnapshot, geminiSnapshot],
+			history: [],
+			officialUsageUrls: {
+				codex: 'https://chatgpt.com/codex/settings/usage',
+				gemini: 'https://ai.google.dev/gemini-api/docs/rate-limits'
+			}
+		});
+
+		assert.match(html, /data-provider="gemini" aria-pressed="true"/);
+		assert.match(html, /Gemini <span class="badge" data-active-label>表示中<\/span>/);
 	});
 
 	test('suggests switching to Gemini when Codex is lower', () => {
