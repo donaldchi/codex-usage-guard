@@ -156,11 +156,18 @@ async function openOfficialUsage(provider?: 'codex' | 'gemini'): Promise<void> {
 }
 
 async function selectProvider(context: vscode.ExtensionContext, provider: 'codex' | 'gemini'): Promise<void> {
+	const cachedSnapshot = latestSnapshots.find((snapshot) => snapshot.provider === provider);
+	if (cachedSnapshot) {
+		latestSnapshot = cachedSnapshot;
+		updateStatusBar(cachedSnapshot);
+		updateDashboard(context, cachedSnapshot);
+	}
+
 	const target = vscode.workspace.workspaceFolders
 		? vscode.ConfigurationTarget.Workspace
 		: vscode.ConfigurationTarget.Global;
 	await vscode.workspace.getConfiguration('aiUsageGuard').update('provider', provider, target);
-	await refreshUsage(context, false, provider);
+	void refreshUsage(context, false, provider);
 }
 
 async function showDashboard(context: vscode.ExtensionContext): Promise<void> {
