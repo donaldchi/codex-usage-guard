@@ -5,7 +5,11 @@ export interface DashboardData {
 	snapshot: UsageSnapshot;
 	snapshots?: UsageSnapshot[];
 	history: ProjectUsageRecord[];
-	officialUsageUrls: Record<'codex' | 'gemini', string>;
+}
+
+interface DashboardMessage {
+	command?: 'refresh' | 'official' | 'selectProvider';
+	provider?: string;
 }
 
 export function renderDashboard(data: DashboardData): string {
@@ -378,16 +382,20 @@ export function createOrShowDashboardPanel(context: vscode.ExtensionContext, dat
 	);
 
 	panel.webview.html = renderDashboard(data);
-	panel.webview.onDidReceiveMessage((message: { command?: string; provider?: string }) => {
-		if (message.command === 'refresh') {
-			void vscode.commands.executeCommand('ai-usage-guard.refreshUsage');
-			void vscode.commands.executeCommand('ai-usage-guard.showDashboard');
-		}
-		if (message.command === 'official') {
-			void vscode.commands.executeCommand('ai-usage-guard.openOfficialUsage');
-		}
-		if (message.command === 'selectProvider' && (message.provider === 'codex' || message.provider === 'gemini')) {
-			void vscode.commands.executeCommand('ai-usage-guard.selectProvider', message.provider);
+	panel.webview.onDidReceiveMessage((message: DashboardMessage) => {
+		switch (message.command) {
+			case 'refresh':
+				void vscode.commands.executeCommand('ai-usage-guard.refreshUsage');
+				void vscode.commands.executeCommand('ai-usage-guard.showDashboard');
+				break;
+			case 'official':
+				void vscode.commands.executeCommand('ai-usage-guard.openOfficialUsage');
+				break;
+			case 'selectProvider':
+				if (message.provider === 'codex' || message.provider === 'gemini') {
+					void vscode.commands.executeCommand('ai-usage-guard.selectProvider', message.provider);
+				}
+				break;
 		}
 	}, undefined, context.subscriptions);
 

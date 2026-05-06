@@ -2,12 +2,30 @@ import * as vscode from 'vscode';
 import { evaluateUsageAlert } from './alerts';
 import { buildCodexTerminalCommand } from './codexCommand';
 import { getConfig } from './config';
-import { createOrShowDashboardPanel } from './dashboard';
+import { createOrShowDashboardPanel, DashboardData } from './dashboard';
 import { clearProjectHistory, formatHistory, getProjectHistory, recordProjectUsage } from './history';
 import { HistoryTreeProvider } from './historyTree';
 import { suggestModel } from './modelSuggestion';
 import { createUsageProvider, getAllUsageSnapshots } from './providers';
 import { UsageProviderKind, UsageSnapshot } from './types';
+
+const COMMANDS = {
+	refreshUsage: 'ai-usage-guard.refreshUsage',
+	checkBeforeRun: 'ai-usage-guard.checkBeforeRun',
+	suggestModelSwitch: 'ai-usage-guard.suggestModelSwitch',
+	showProjectHistory: 'ai-usage-guard.showProjectHistory',
+	openOfficialUsage: 'ai-usage-guard.openOfficialUsage',
+	runCodex: 'ai-usage-guard.runCodex',
+	refreshHistoryView: 'ai-usage-guard.refreshHistoryView',
+	showDashboard: 'ai-usage-guard.showDashboard',
+	clearProjectHistory: 'ai-usage-guard.clearProjectHistory',
+	selectProvider: 'ai-usage-guard.selectProvider'
+} as const;
+
+const OFFICIAL_USAGE_URLS: Record<UsageProviderKind, string> = {
+	codex: 'https://chatgpt.com/codex/settings/usage',
+	gemini: 'https://ai.google.dev/gemini-api/docs/rate-limits'
+};
 
 let statusBarItem: vscode.StatusBarItem | undefined;
 let refreshTimer: NodeJS.Timeout | undefined;
@@ -19,7 +37,7 @@ let codexTerminal: vscode.Terminal | undefined;
 
 export function activate(context: vscode.ExtensionContext) {
 	statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
-	statusBarItem.command = 'ai-usage-guard.showDashboard';
+	statusBarItem.command = COMMANDS.showDashboard;
 	statusBarItem.tooltip = 'Codex / Gemini 使用量ダッシュボードを開く';
 	context.subscriptions.push(statusBarItem);
 
@@ -27,16 +45,16 @@ export function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(vscode.window.registerTreeDataProvider('aiUsageGuard.historyView', historyTreeProvider));
 
 	context.subscriptions.push(
-		vscode.commands.registerCommand('ai-usage-guard.refreshUsage', async () => refreshUsage(context, true)),
-		vscode.commands.registerCommand('ai-usage-guard.checkBeforeRun', async () => checkBeforeRun(context)),
-		vscode.commands.registerCommand('ai-usage-guard.suggestModelSwitch', async () => showModelSuggestion()),
-		vscode.commands.registerCommand('ai-usage-guard.showProjectHistory', async () => showProjectHistory(context)),
-		vscode.commands.registerCommand('ai-usage-guard.openOfficialUsage', async (provider?: 'codex' | 'gemini') => openOfficialUsage(provider)),
-		vscode.commands.registerCommand('ai-usage-guard.runCodex', async () => runCodex(context)),
-		vscode.commands.registerCommand('ai-usage-guard.refreshHistoryView', () => historyTreeProvider?.refresh()),
-		vscode.commands.registerCommand('ai-usage-guard.showDashboard', async () => showDashboard(context)),
-		vscode.commands.registerCommand('ai-usage-guard.clearProjectHistory', async () => clearHistory(context)),
-		vscode.commands.registerCommand('ai-usage-guard.selectProvider', async (provider: 'codex' | 'gemini') => selectProvider(context, provider)),
+		vscode.commands.registerCommand(COMMANDS.refreshUsage, async () => refreshUsage(context, true)),
+		vscode.commands.registerCommand(COMMANDS.checkBeforeRun, async () => checkBeforeRun(context)),
+		vscode.commands.registerCommand(COMMANDS.suggestModelSwitch, async () => showModelSuggestion()),
+		vscode.commands.registerCommand(COMMANDS.showProjectHistory, async () => showProjectHistory(context)),
+		vscode.commands.registerCommand(COMMANDS.openOfficialUsage, async (provider?: UsageProviderKind) => openOfficialUsage(provider)),
+		vscode.commands.registerCommand(COMMANDS.runCodex, async () => runCodex(context)),
+		vscode.commands.registerCommand(COMMANDS.refreshHistoryView, () => historyTreeProvider?.refresh()),
+		vscode.commands.registerCommand(COMMANDS.showDashboard, async () => showDashboard(context)),
+		vscode.commands.registerCommand(COMMANDS.clearProjectHistory, async () => clearHistory(context)),
+		vscode.commands.registerCommand(COMMANDS.selectProvider, async (provider: UsageProviderKind) => selectProvider(context, provider)),
 		vscode.window.onDidCloseTerminal((terminal) => {
 			if (terminal === codexTerminal) {
 				codexTerminal = undefined;
@@ -66,10 +84,8 @@ async function refreshUsage(context: vscode.ExtensionContext, showResult: boolea
 	const config = providerOverride ? { ...baseConfig, provider: providerOverride } : baseConfig;
 	const provider = createUsageProvider(config);
 	const snapshot = await provider.getUsage();
-	latestSnapshot = snapshot;
 	latestSnapshots = await getAllUsageSnapshots(config);
-	updateStatusBar(snapshot);
-	updateDashboard(context, snapshot);
+	applyActiveSnapshot(context, snapshot);
 
 	const alert = evaluateUsageAlert(snapshot, config);
 	if (showResult || alert.level === 'warning') {
@@ -147,20 +163,15 @@ async function checkBeforeRun(context: vscode.ExtensionContext): Promise<void> {
 	void vscode.window.showInformationMessage(alert.message);
 }
 
-async function openOfficialUsage(provider?: 'codex' | 'gemini'): Promise<void> {
+async function openOfficialUsage(provider?: UsageProviderKind): Promise<void> {
 	const target = provider ?? latestSnapshot?.provider ?? getConfig().provider;
-	const url = target === 'gemini'
-		? 'https://ai.google.dev/gemini-api/docs/rate-limits'
-		: 'https://chatgpt.com/codex/settings/usage';
-	await vscode.env.openExternal(vscode.Uri.parse(url));
+	await vscode.env.openExternal(vscode.Uri.parse(OFFICIAL_USAGE_URLS[target]));
 }
 
-async function selectProvider(context: vscode.ExtensionContext, provider: 'codex' | 'gemini'): Promise<void> {
+async function selectProvider(context: vscode.ExtensionContext, provider: UsageProviderKind): Promise<void> {
 	const cachedSnapshot = latestSnapshots.find((snapshot) => snapshot.provider === provider);
 	if (cachedSnapshot) {
-		latestSnapshot = cachedSnapshot;
-		updateStatusBar(cachedSnapshot);
-		updateDashboard(context, cachedSnapshot);
+		applyActiveSnapshot(context, cachedSnapshot);
 	}
 
 	const target = vscode.workspace.workspaceFolders
@@ -173,15 +184,7 @@ async function selectProvider(context: vscode.ExtensionContext, provider: 'codex
 async function showDashboard(context: vscode.ExtensionContext): Promise<void> {
 	const snapshot = latestSnapshot ?? await refreshUsage(context, false);
 	const existingPanel = dashboardPanel;
-	dashboardPanel = createOrShowDashboardPanel(context, {
-		snapshot,
-		snapshots: latestSnapshots,
-		history: getProjectHistory(context),
-		officialUsageUrls: {
-			codex: 'https://chatgpt.com/codex/settings/usage',
-			gemini: 'https://ai.google.dev/gemini-api/docs/rate-limits'
-		}
-	}, existingPanel);
+	dashboardPanel = createOrShowDashboardPanel(context, createDashboardData(context, snapshot), existingPanel);
 
 	if (!existingPanel) {
 		dashboardPanel.onDidDispose(() => {
@@ -228,20 +231,26 @@ function recordUsageAndRefreshHistory(context: vscode.ExtensionContext, snapshot
 	updateDashboard(context, snapshot);
 }
 
+function applyActiveSnapshot(context: vscode.ExtensionContext, snapshot: UsageSnapshot): void {
+	latestSnapshot = snapshot;
+	updateStatusBar(snapshot);
+	updateDashboard(context, snapshot);
+}
+
 function updateDashboard(context: vscode.ExtensionContext, snapshot: UsageSnapshot): void {
 	if (!dashboardPanel) {
 		return;
 	}
 
-	dashboardPanel = createOrShowDashboardPanel(context, {
+	dashboardPanel = createOrShowDashboardPanel(context, createDashboardData(context, snapshot), dashboardPanel);
+}
+
+function createDashboardData(context: vscode.ExtensionContext, snapshot: UsageSnapshot): DashboardData {
+	return {
 		snapshot,
 		snapshots: latestSnapshots,
-		history: getProjectHistory(context),
-		officialUsageUrls: {
-			codex: 'https://chatgpt.com/codex/settings/usage',
-			gemini: 'https://ai.google.dev/gemini-api/docs/rate-limits'
-		}
-	}, dashboardPanel);
+		history: getProjectHistory(context)
+	};
 }
 
 function getOrCreateCodexTerminal(): vscode.Terminal {

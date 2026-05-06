@@ -131,11 +131,7 @@ suite('Extension Test Suite', () => {
 				snapshot,
 				{ ...snapshot, provider: 'gemini', remainingPercent: 60, usedPercent: 40, model: 'gemini-2.5-pro' }
 			],
-			history: [{ ...snapshot, workspaceName: 'app', workspacePath: 'C:\\work\\app', action: '手動更新' }],
-			officialUsageUrls: {
-				codex: 'https://chatgpt.com/codex/settings/usage',
-				gemini: 'https://ai.google.dev/gemini-api/docs/rate-limits'
-			}
+			history: [{ ...snapshot, workspaceName: 'app', workspacePath: 'C:\\work\\app', action: '手動更新' }]
 		});
 
 		assert.match(html, /Usage Guard Dashboard/);
@@ -161,11 +157,7 @@ suite('Extension Test Suite', () => {
 		const html = renderDashboard({
 			snapshot: geminiSnapshot,
 			snapshots: [codexSnapshot, geminiSnapshot],
-			history: [],
-			officialUsageUrls: {
-				codex: 'https://chatgpt.com/codex/settings/usage',
-				gemini: 'https://ai.google.dev/gemini-api/docs/rate-limits'
-			}
+			history: []
 		});
 
 		assert.match(html, /data-provider="gemini" aria-pressed="true"/);
